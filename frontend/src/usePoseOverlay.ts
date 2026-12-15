@@ -1,5 +1,6 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { PoseLandmarker } from '@mediapipe/tasks-vision'
+import { createSquatCounter, measureSquat } from './squatCounter'
 
 type PoseStatus = 'loading' | 'searching' | 'detected' | 'unavailable'
 const frameInterval = 1000 / 15
@@ -8,14 +9,18 @@ export function usePoseOverlay(
   stream: MediaStream | null,
   video: RefObject<HTMLVideoElement | null>,
   overlay: RefObject<HTMLCanvasElement | null>,
+  onSquat?: (confidence: number) => void,
 ) {
   const [status, setStatus] = useState<PoseStatus>('loading')
+  const reportSquat = useRef(onSquat)
+  useLayoutEffect(() => { reportSquat.current = onSquat }, [onSquat])
 
   useEffect(() => {
     const input = video.current
     const canvas = overlay.current
     if (!stream || !input || !canvas) return
 
+    const squatCounter = createSquatCounter()
     let cancelled = false
     let detector: PoseLandmarker | undefined
     let frame = 0
@@ -61,8 +66,15 @@ export function usePoseOverlay(
               input.currentTime !== lastVideoTime && timestamp - lastFrameTime >= frameInterval) {
               lastVideoTime = input.currentTime
               lastFrameTime = timestamp
-              const { landmarks } = detector.detectForVideo(input, timestamp)
-              showStatus(drawPose(canvas, input, landmarks[0] ?? []) ? 'detected' : 'searching')
+              const { landmarks, worldLandmarks } = detector.detectForVideo(input, timestamp)
+              const image = landmarks[0] ?? []
+              if (reportSquat.current) {
+                const confidence = squatCounter.update(measureSquat(image, worldLandmarks[0] ?? []), timestamp)
+                if (confidence !== undefined) reportSquat.current(confidence)
+              } else {
+                squatCounter.reset()
+              }
+              showStatus(drawPose(canvas, input, image) ? 'detected' : 'searching')
             }
             frame = requestAnimationFrame(detect)
           } catch {

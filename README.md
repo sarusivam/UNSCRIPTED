@@ -1,6 +1,6 @@
 # KineticGuard · Phase 1
 
-A localhost demo for UNSCRIPTED Track 4. Run a five-rep squat set with deterministic measurements, get live coaching cues from FastAPI, and reopen your saved sets. Both preview modes use simulated data. The webcam preview and pose overlay run locally in the browser.
+A localhost demo for UNSCRIPTED Track 4. Count five squats using your webcam or run a fixture set to see sample measurements and coaching cues. Both modes save completed reps through FastAPI. The webcam preview and pose tracking run in the browser.
 
 ## Run locally
 
@@ -34,13 +34,12 @@ Vite proxies `/api` and `/ws` to FastAPI. SQLite creates `backend/data/kineticgu
 
 ## Judge walkthrough
 
-1. In Setup, choose **Use fixture mode**. To show the live pose overlay, choose **Enable camera** and face the laptop with your head and feet inside the guides. The overlay draws visible joints in red and connects them with faint green lines. Fixture mode is available if camera permission is denied.
-2. Select **Start set** in Ready. Wait for **Connected**, then select **Simulate next rep**. Each click sends a WebSocket event. The counter advances when FastAPI acknowledges the saved rep.
-3. Compare reps 1 and 3. Rep 3 shows 19° of knee valgus, a 61% / 39% split, and a **High** severity cue. The results are labeled **Simulated data** in both modes.
-4. Rep 5 opens Review automatically. For an early-finish demo, start a second set, wait for one or two acknowledgements, then select **End set**.
-5. Select **View history** and open either review. The results survive a page reload or backend restart. If the live connection drops during recording, select **Reconnect**. The browser resends any pending rep with its original event ID.
+1. Choose **Enable camera** for live counting. Face the laptop and keep your hips, knees, and ankles inside the frame. If the camera is unavailable, choose **Use fixture mode**.
+2. Select **Start set** and wait for **Connected**. For live counting, stand upright briefly, lower into a squat, then return to standing. In fixture mode, select **Simulate next rep** to see sample form measurements and cues.
+3. The count advances when FastAPI acknowledges the saved rep. The fifth rep opens Review. You can also end the set early and reopen the saved results from History.
+4. If the connection drops, stop moving and select **Reconnect**. The browser retries any pending rep using its original event ID.
 
-The visual overlay uses Google's MediaPipe Pose Landmarker Lite model. Its output drives the drawing. The **Simulate next rep** button continues to send fixture data for coaching. The bundled model is distributed under Apache 2.0. [Model card and license](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite)
+Google's MediaPipe Pose Landmarker Lite model supplies landmarks for the overlay and live counter. The counter uses smoothed 3D knee angles and relative hip height, with separate thresholds for lowering and returning to standing. It discards a partial rep if tracking is lost. Live counts do not provide form scores yet. Fixture results show simulated form measurements and cues. [Model card and license](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite)
 
 ## Phase 1 API
 

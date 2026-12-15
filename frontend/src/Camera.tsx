@@ -53,11 +53,15 @@ export function useCamera() {
   return { preview, cameraError, cameraBusy, enableCamera, stopCamera }
 }
 
-export function Camera({ stream, fixture }: { stream: MediaStream | null; fixture: boolean }) {
+export function Camera({ stream, fixture, onSquat }: {
+  stream: MediaStream | null
+  fixture: boolean
+  onSquat?: (confidence: number) => void
+}) {
   const video = useRef<HTMLVideoElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
-  const pose = usePoseOverlay(stream, video, overlay)
+  const pose = usePoseOverlay(stream, video, overlay, onSquat)
 
   useEffect(() => {
     if (video.current) video.current.srcObject = stream
@@ -123,7 +127,6 @@ export function Camera({ stream, fixture }: { stream: MediaStream | null; fixtur
         {stream ? <>
           <span role="status">{{ loading: 'Loading pose overlay…', searching: 'Looking for a person…',
             detected: 'Pose detected', unavailable: 'Pose overlay unavailable' }[pose]}</span>
-          {' · Measurements and coaching are simulated.'}
         </> : 'Face forward and keep your head and feet inside the guide.'}
       </div>
     </section>

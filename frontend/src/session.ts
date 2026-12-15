@@ -77,6 +77,29 @@ export function fixtureRep(sessionId: string, index: number): RepEvent {
   }
 }
 
+export function cameraRep(sessionId: string, index: number, confidence: number): RepEvent {
+  return {
+    type: 'rep',
+    schema_version: 1,
+    event_id: crypto.randomUUID(),
+    session_id: sessionId,
+    rep_index: index,
+    movement_type: 'squat',
+    timestamp: new Date().toISOString(),
+    confidence,
+    measurements: {
+      knee_valgus_deg: null,
+      lr_weight_split: null,
+      hip_deceleration_stiffness: null,
+      unavailable_reasons: {
+        knee_valgus_deg: 'Live form scoring is pending.',
+        lr_weight_split: 'Live balance scoring is pending.',
+        hip_deceleration_stiffness: 'Landing stiffness is unavailable for squats.',
+      },
+    },
+  }
+}
+
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response
   try {

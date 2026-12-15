@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Camera, useCamera } from './Camera'
-import { fixtureRep, request, TARGET_REPS, type Mode, type SavedRep, type Session, type SessionSummary, type Severity } from './session'
+import { cameraRep, fixtureRep, request, TARGET_REPS, type Mode, type SavedRep, type Session, type SessionSummary, type Severity } from './session'
 import { useRepSocket } from './useRepSocket'
 import './styles.css'
 
@@ -16,8 +16,8 @@ const stageTitles: Record<Stage, string> = {
 }
 const stageDescriptions: Record<Stage, string> = {
   Setup: 'Face the camera and leave room for your whole body in the frame.',
-  Ready: 'Start the set when you’re ready. Advance each simulated rep at your own pace.',
-  Record: 'Each rep is counted when FastAPI saves it and sends back a cue.',
+  Ready: 'Start the set when you’re ready.',
+  Record: 'Each rep is counted when FastAPI confirms it was saved.',
   Review: 'See how the measurements and cue changed across your set.',
   History: 'Reopen a saved set to see its measurements and coaching cues.',
 }
@@ -36,6 +36,11 @@ function App() {
   const live = useRepSocket(stage === 'Record' ? session?.id ?? null : null)
   const activeId = stage === 'Record' ? session?.id : undefined
   const latest = live.reps.at(-1)
+  const canRecordRep = activeId && !busy && !live.waiting
+    && live.connection === 'connected' && live.reps.length < TARGET_REPS
+  const onSquat = mode === 'camera' && canRecordRep
+    ? (confidence: number) => live.submit(cameraRep(activeId, live.reps.length + 1, confidence))
+    : undefined
   const stageIndex = stages.indexOf(stage)
 
   async function perform<T>(operation: () => Promise<T>, done: (value: T) => void) {
@@ -137,14 +142,13 @@ function App() {
 
         {stage === 'Setup' || stage === 'Ready' || stage === 'Record' ? (
           <div className="workspace">
-            <Camera stream={camera.preview} fixture={stage !== 'Setup' && mode === 'fixture'} />
+            <Camera stream={camera.preview} fixture={stage !== 'Setup' && mode === 'fixture'} onSquat={onSquat} />
 
             {stage === 'Setup' && <section className="panel controls">
-              <h2>Choose your preview</h2>
-              <p className="muted">Both modes use simulated measurements and coaching.</p>
+              <h2>Choose how to record</h2>
               <div className="mode-description">
-                <strong>Camera preview</strong>
-                <span>Use your webcam to check your framing. Video stays in this browser.</span>
+                <strong>Live camera counting</strong>
+                <span>Count squats from your webcam. Video stays in this browser.</span>
               </div>
               <button className="button primary w-full" disabled={camera.cameraBusy} onClick={async () => {
                 if (await camera.enableCamera()) {
@@ -154,7 +158,7 @@ function App() {
               }}>{camera.cameraBusy ? 'Waiting for camera…' : 'Enable camera'}</button>
               {camera.cameraError && <p className="notice error" role="alert">{camera.cameraError}</p>}
               <div className="mode-description fixture-description">
-                <strong>Fixture mode</strong><span>Run the whole demo with the camera off.</span>
+                <strong>Fixture mode</strong><span>Try sample reps and coaching cues with the camera off.</span>
               </div>
               <button className="button secondary w-full" onClick={() => {
                 stopCamera()
@@ -164,9 +168,11 @@ function App() {
             </section>}
 
             {stage === 'Ready' && <section className="panel controls">
-              <div className="stack-labels"><span className="tag">{mode === 'camera' ? 'Camera preview' : 'Fixture mode'}</span><Simulated /></div>
+              <div className="stack-labels"><span className="tag">{mode === 'camera' ? 'Live counting' : 'Fixture mode'}</span>{mode === 'fixture' && <Simulated />}</div>
               <h2>Start a set</h2>
-              <p className="muted">FastAPI will save each simulated rep and return a coaching cue.</p>
+              <p className="muted">{mode === 'camera'
+                ? 'Stand upright with your hips, knees, and ankles visible before the first squat.'
+                : 'Advance each simulated rep at your own pace.'}</p>
               <div className="rep-count"><strong>0</strong><span>/ {TARGET_REPS} reps</span></div>
               {error && <p className="notice error" role="alert">{error}</p>}
               <button className="button primary w-full" disabled={busy} onClick={startSet}>
@@ -177,7 +183,7 @@ function App() {
 
             {stage === 'Record' && <section className="panel controls">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Simulated />
+                {mode === 'fixture' ? <Simulated /> : <span className="tag">Live counting</span>}
                 <span className="tag" role="status"><span className={live.connection === 'connected' ? 'dot live' : 'dot'} />
                   {{ connected: 'Connected', connecting: 'Connecting…', disconnected: 'Disconnected' }[live.connection]}
                 </span>
@@ -187,16 +193,18 @@ function App() {
               <div className="rep-progress" aria-hidden="true">
                 {Array.from({ length: TARGET_REPS }, (_, index) => <span key={index} className={index < live.reps.length ? 'complete' : ''} />)}
               </div>
-              {latest ? <RepFeedback rep={latest} /> : <p className="empty-cue">Your first cue will appear here after the server saves rep 1.</p>}
+              {mode === 'camera'
+                ? <p className="empty-cue" role="status">{live.waiting ? 'Saving rep…' : 'Stand tall, lower into a squat, then stand tall again.'}</p>
+                : latest ? <RepFeedback rep={latest} /> : <p className="empty-cue">Your first cue will appear here after the server saves rep 1.</p>}
               {live.error && <p className="notice error" role="alert">{live.error}</p>}
               {error && <p className="notice error" role="alert">{error}</p>}
               {live.connection === 'disconnected' && live.reps.length < TARGET_REPS &&
                 <><p className="notice">{live.waiting ? 'Reconnect to retry the pending rep safely.' : 'The live connection closed. Reconnect to continue.'}</p>
                   <button className="button secondary w-full" disabled={busy} onClick={live.reconnect}>Reconnect</button></>}
-              <button className="button primary w-full" disabled={busy || live.waiting || live.connection !== 'connected' || live.reps.length >= TARGET_REPS}
+              {mode === 'fixture' && <button className="button primary w-full" disabled={!canRecordRep}
                 onClick={() => activeId && live.submit(fixtureRep(activeId, live.reps.length + 1))}>
                 {live.waiting ? 'Waiting for acknowledgement…' : 'Simulate next rep'} <span aria-hidden="true">→</span>
-              </button>
+              </button>}
               <button className="button secondary w-full" disabled={busy || (live.waiting && live.connection !== 'disconnected')}
                 onClick={() => activeId && void finishSet(activeId)}>
                 {busy && live.reps.length === TARGET_REPS ? 'Opening review…' : busy ? 'Saving…' : error ? 'Retry finish' : 'End set'}
@@ -208,7 +216,7 @@ function App() {
         {stage === 'Review' && session && <Review session={session} fromHistory={fromHistory} showHistory={showHistory} showSetup={showSetup} />}
 
         {stage === 'History' && <section className="panel history">
-          <div className="panel-bar"><h2>Saved sets</h2><Simulated /></div>
+          <div className="panel-bar"><h2>Saved sets</h2></div>
           {busy && <p className="history-empty" role="status">Loading…</p>}
           {error && <div className="history-empty">
             <p className="notice error" role="alert">{error}</p>
@@ -268,13 +276,16 @@ function Review({ session, fromHistory, showHistory, showSetup }: {
   session: Session; fromHistory: boolean; showHistory: () => void; showSetup: () => void
 }) {
   const summary = session.summary
+  // Older camera sessions used the same sample measurements as fixture mode.
+  const hasFormFeedback = session.mode === 'fixture'
+    || session.reps.some(({ event }) => event.measurements.knee_valgus_deg !== null)
   return (
     <>
       <section className="panel review-summary" aria-label="Session summary">
-        <div><div className="stack-labels"><Simulated /><span className="tag">{summary.completed_reps === summary.target_reps ? 'Full set' : 'Ended early'}</span></div>
+        <div><div className="stack-labels">{hasFormFeedback ? <Simulated /> : <span className="tag">Live counting</span>}<span className="tag">{summary.completed_reps === summary.target_reps ? 'Full set' : 'Ended early'}</span></div>
           <h2>{summary.completed_reps} of {summary.target_reps} reps saved</h2>
           <p className="muted">{formatDate(session.finished_at)}</p></div>
-        {summary.highest_severity && <div className="summary-levels">
+        {hasFormFeedback && summary.highest_severity && <div className="summary-levels">
           <span className="muted">Form severity</span>
           <div className="flex flex-wrap gap-2">
             {(['LOW', 'MODERATE', 'HIGH'] as const).map((severity) => (
@@ -285,9 +296,8 @@ function Review({ session, fromHistory, showHistory, showSetup }: {
       </section>
       <section className="review-results" aria-label="Per-rep results">
         {session.reps.map((rep) => <article className="panel review-card" key={rep.event.event_id}>
-          <div className="flex items-center justify-between gap-2"><h3>Rep {rep.event.rep_index}</h3><SeverityTag severity={rep.feedback.severity} /></div>
-          <p className="cue">{rep.feedback.cue}</p>
-          <Measurements rep={rep} />
+          <div className="flex items-center justify-between gap-2"><h3>Rep {rep.event.rep_index}</h3>{hasFormFeedback && <SeverityTag severity={rep.feedback.severity} />}</div>
+          {hasFormFeedback && <><p className="cue">{rep.feedback.cue}</p><Measurements rep={rep} /></>}
         </article>)}
       </section>
       <div className="review-actions">
