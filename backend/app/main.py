@@ -42,3 +42,7 @@ from app.routes.websocket import router as websocket_router
 
 app.include_router(session_router)
 app.include_router(websocket_router)
+
+from app.routes.analytics import router as analytics_router
+
+app.include_router(analytics_router)

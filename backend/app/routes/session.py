@@ -5,7 +5,7 @@ from app.services.session_manager import (
     get_session,
     record_event,
     end_session,
-    sessions
+    get_history
 )
 from app.services.inference import analyze_telemetry
 
@@ -71,3 +71,14 @@ def details(session_id: str):
         raise HTTPException(404, "Session not found")
 
     return session
+
+
+@router.get("/history")
+def history():
+    records = get_history()
+
+    return {
+        "schema_version": "1.0",
+        "total_sessions": len(records),
+        "sessions": records
+    }
