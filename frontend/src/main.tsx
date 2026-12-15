@@ -31,6 +31,7 @@ function App() {
   const [error, setError] = useState('')
   const [failedReview, setFailedReview] = useState<string | null>(null)
   const [fromHistory, setFromHistory] = useState(false)
+  const [cameraReps, setCameraReps] = useState<number[]>([])
   const camera = useCamera()
   const { stopCamera } = camera
   const live = useRepSocket(stage === 'Record' ? session?.id ?? null : null)
@@ -38,10 +39,20 @@ function App() {
   const latest = live.reps.at(-1)
   const canRecordRep = activeId && !busy && !live.waiting
     && live.connection === 'connected' && live.reps.length < TARGET_REPS
-  const onSquat = mode === 'camera' && canRecordRep
-    ? (confidence: number) => live.submit(cameraRep(activeId, live.reps.length + 1, confidence))
+  const onSquat = mode === 'camera' && activeId && !busy && live.reps.length < TARGET_REPS
+    ? (confidence: number) => setCameraReps((queued) => queued.length >= TARGET_REPS
+      ? queued
+      : [...queued, confidence])
     : undefined
   const stageIndex = stages.indexOf(stage)
+
+  useEffect(() => {
+    const confidence = cameraReps[0]
+    if (canRecordRep && activeId && confidence !== undefined
+      && live.submit(cameraRep(activeId, live.reps.length + 1, confidence))) {
+      setCameraReps((queued) => queued.slice(1))
+    }
+  }, [activeId, cameraReps, canRecordRep, live.reps.length, live.submit])
 
   async function perform<T>(operation: () => Promise<T>, done: (value: T) => void) {
     setError('')
@@ -62,6 +73,7 @@ function App() {
       body: JSON.stringify({ mode }),
     }), (started) => {
       live.reset()
+      setCameraReps([])
       setSession(started)
       setFromHistory(false)
       setStage('Record')

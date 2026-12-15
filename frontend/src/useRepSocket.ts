@@ -76,13 +76,14 @@ export function useRepSocket(sessionId: string | null) {
     }
   }, [sessionId, attempt, send])
 
-  function submit(event: RepEvent) {
+  const submit = useCallback((event: RepEvent) => {
     const current = socket.current
-    if (pending.current || current?.readyState !== WebSocket.OPEN) return
+    if (pending.current || current?.readyState !== WebSocket.OPEN) return false
     pending.current = event
     setError('')
     send(current, event)
-  }
+    return true
+  }, [send])
 
   function reset() {
     pending.current = null

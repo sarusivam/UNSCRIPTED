@@ -53,6 +53,7 @@ A `rep_ack` includes the event and session IDs, index, simulated severity, and c
 
 ```bash
 .venv/bin/python -m unittest backend.test_sessions -v
+npm --prefix frontend test
 npm --prefix frontend run check
 npm --prefix frontend run build
 ```
