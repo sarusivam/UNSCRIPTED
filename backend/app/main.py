@@ -59,3 +59,6 @@ app.mount(
 from app.routes.ai import router as ai_router
 
 app.include_router(ai_router)
+
+from app.routes.system import router as system_router
+app.include_router(system_router)

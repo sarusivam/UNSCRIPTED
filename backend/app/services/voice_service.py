@@ -12,7 +12,10 @@ def generate_voice(text: str) -> bytes:
     if not api_key or not voice_id:
         raise RuntimeError("Voice service not configured")
 
-    client = ElevenLabs(api_key=api_key)
+    client = ElevenLabs(
+        api_key=api_key,
+        timeout=float(os.getenv("ELEVENLABS_TIMEOUT_SECONDS", "5"))
+    )
 
     audio = client.text_to_speech.convert(
         voice_id=voice_id,
@@ -30,3 +33,4 @@ def generate_voice(text: str) -> bytes:
         raise RuntimeError("Empty audio response")
 
     return audio_bytes
+

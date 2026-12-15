@@ -1,6 +1,8 @@
 ﻿from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi import HTTPException
+from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
+
 from app.models.schemas import Telemetry
 from app.routes.session import analyze
 
@@ -13,18 +15,20 @@ async def live_feedback(websocket: WebSocket):
 
     try:
         while True:
-            data = await websocket.receive_json()
-
             try:
+                data = await websocket.receive_json()
                 telemetry = Telemetry.model_validate(data)
-                result = analyze(telemetry)
+
+                result = await run_in_threadpool(
+                    analyze, telemetry
+                )
 
                 if hasattr(result, "model_dump"):
                     result = result.model_dump(mode="json")
 
                 await websocket.send_json(result)
 
-            except ValidationError:
+            except (ValidationError, ValueError):
                 await websocket.send_json({
                     "type": "error",
                     "message": "Invalid telemetry payload"

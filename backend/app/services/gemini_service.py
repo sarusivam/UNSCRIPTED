@@ -2,6 +2,7 @@
 import json
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 
 load_dotenv()
 
@@ -12,7 +13,12 @@ def generate_explanation(metrics: dict) -> str:
     if not api_key:
         raise RuntimeError("Gemini not configured")
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(
+            timeout=int(os.getenv("GEMINI_TIMEOUT_MS", "10000"))
+        )
+    )
 
     allowed_fields = [
         "rep_count",
@@ -56,3 +62,4 @@ Measurements:
         raise RuntimeError("Empty Gemini response")
 
     return response.text.strip()
+
