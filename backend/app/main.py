@@ -46,3 +46,16 @@ app.include_router(websocket_router)
 from app.routes.analytics import router as analytics_router
 
 app.include_router(analytics_router)
+
+from fastapi.staticfiles import StaticFiles
+from app.services.audio_cache import CACHE_DIR
+
+app.mount(
+    "/audio",
+    StaticFiles(directory=str(CACHE_DIR)),
+    name="audio"
+)
+
+from app.routes.ai import router as ai_router
+
+app.include_router(ai_router)
